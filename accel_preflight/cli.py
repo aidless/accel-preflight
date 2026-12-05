@@ -26,8 +26,13 @@ _USAGE = """usage:
 
 
 def _read_file(path):
-    with open(path, "r", encoding="utf-8") as f:
-        return f.read()
+    """读文本文件；失败返回 None 并由调用方转成用法错误（exit 2），不抛 traceback。"""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read()
+    except OSError as e:
+        print(f"读取失败: {path}: {e}", file=sys.stderr)
+        return None
 
 
 def _render(findings, platform, fmt):
@@ -43,9 +48,15 @@ def _do_scan(args):
     if args.cmd is not None:
         findings += scan.scan_command(args.cmd, args.platform)
     if args.requirements is not None:
-        findings += scan.scan_requirements(_read_file(args.requirements), args.platform)
+        text = _read_file(args.requirements)
+        if text is None:
+            return 2
+        findings += scan.scan_requirements(text, args.platform)
     if args.pyproject is not None:
-        findings += scan.scan_pyproject(_read_file(args.pyproject), args.platform)
+        text = _read_file(args.pyproject)
+        if text is None:
+            return 2
+        findings += scan.scan_pyproject(text, args.platform)
 
     print(_render(findings, args.platform, args.format))
     return report.exit_code(findings)

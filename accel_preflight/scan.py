@@ -59,8 +59,14 @@ def _normalize_pkg_name(raw):
 
 
 def _version_of(raw):
-    """取 torch 一行的版本串（若无则空串）。torch==2.9.1+cu128 → 2.9.1+cu128"""
-    m = re.search(r"(?:==|>=|<=|~=)\s*([0-9][^\s,;\]]*)", raw)
+    """取 torch 一行的版本串（若无则空串）。torch==2.9.1+cu128 → 2.9.1+cu128
+
+    `torch == 2.5.1 + cu128` 这类带空格的写法曾让版本串在第一个空格处截断成
+    "2.5.1"，local 后缀丢失 → CUDA 轮子被误判成 unknown（漏报，退出码 1→0）。
+    这里先压掉空白再匹配，两种写法走同一条判定。
+    """
+    compact = re.sub(r"\s+", "", raw)
+    m = re.search(r"(?:==|>=|<=|~=)([0-9][^,;\]]*)", compact)
     return m.group(1) if m else ""
 
 
@@ -155,7 +161,6 @@ def _match_package_rule(name):
 
 def _scan_deps(raw_lines, platform):
     findings = []
-    seen_torch = False
     for raw in raw_lines:
         line = raw.split("#", 1)[0].strip()  # 去注释
         if not line or line.startswith("-"):  # 空行 / -r -e 等指令行跳过
@@ -163,7 +168,6 @@ def _scan_deps(raw_lines, platform):
         name = _normalize_pkg_name(line)
 
         if name == "torch":
-            seen_torch = True
             findings.append(_torch_wheel_finding(line, platform))
             continue
 
@@ -224,6 +228,4 @@ def scan_pyproject(text, platform):
 
 def scan_text(text, platform):
     """通用入口：同时按命令行与依赖两种语义扫（适合扫 README / 部署文档片段）。"""
-    return scan_command(text, platform) + scan_requirements(
-        [ln for ln in text.splitlines()], platform
-    )
+    return scan_command(text, platform) + scan_requirements(text, platform)
