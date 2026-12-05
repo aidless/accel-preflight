@@ -158,3 +158,17 @@ POST-FIX scan_text: ['FLAG-ROCM-005', 'PKG-VLLM-001', 'PKG-TORCHWHEEL-001']
  M tests/test_report_cli.py       (+9      TestCliFileErrors 1 用例)
 ```
 `bench/results.json` 因跑基准被改写，已用 `git show HEAD:bench/results.json` 还原，未进入 diff（还原命令见执行记录）。测试 69 → 72 passed，ruff 由 1 条 F841 变 0。
+
+## 落地记录（本地 commit，未 push）
+
+- 本地 commit：`c5ea26f`（`fix(scan,cli): torch 版本串带空格漏报 + scan_text 必崩 + 文件读取 traceback；五问 full 级登记`）。
+- 提交内容：`accel_preflight/scan.py`、`accel_preflight/cli.py`、`tests/test_scan.py`、`tests/test_report_cli.py`、本报告；`bench/results.json` 已用 `git show HEAD:bench/results.json >` 还原，不在提交内。
+- 修后复跑原文（2026-12-04 21:10 本地）：
+  ```
+  $ python3 -m pytest tests -q
+  ........................................................................ [100%]
+  72 passed in 0.49s
+  $ ruff check --select F,E9,B,ARG,SIM .
+  All checks passed!
+  ```
+- 回归反证的来源：两条断言各自的「修前」行为都是先实测再修 —— `torch == 2.5.1 + cu128` 在旧 `_version_of` 上返回 `unknown`/exit 0（漏报），旧 `scan_text()` 直接 `AttributeError: 'list' object has no attribute 'splitlines'`，旧 `_read_file` 抛 `FileNotFoundError` traceback。测试只断言修后行为，未在测试里做版本回滚。
