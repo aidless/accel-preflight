@@ -158,3 +158,23 @@ class TestScanTorchWheel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFixedRegressions(unittest.TestCase):
+    """2026-12-04 五问审计回归：两处实测漏报/崩溃，修完必须能红能绿。"""
+
+    def test_spaces_around_local_wheel_suffix_still_block(self):
+        # 修前：版本串在空格处截断成 2.5.1，local 后缀丢失 → status=unknown、exit 0
+        for line in ("torch == 2.5.1 + cu128\n", "torch== 2.5.1 +cu128\n"):
+            out = scan.scan_requirements(line, ROCM)
+            self.assertEqual(len(out), 1, line)
+            self.assertEqual(out[0]["id"], "PKG-TORCHWHEEL-001", line)
+            self.assertEqual(out[0]["status"], "blocked", line)
+
+    def test_scan_text_does_not_crash_on_list(self):
+        # 修前：scan_text 把 list 传给 scan_requirements → AttributeError: 'list' object
+        out = scan.scan_text(
+            "vllm serve m --kv-cache-dtype fp8_e4m3\ntorch==2.5.1+cu128\n", ROCM
+        )
+        self.assertIn("FLAG-ROCM-005", ids(out))
+        self.assertIn("PKG-TORCHWHEEL-001", ids(out))

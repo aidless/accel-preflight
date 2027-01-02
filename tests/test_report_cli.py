@@ -91,3 +91,12 @@ class TestCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCliFileErrors(unittest.TestCase):
+    def test_missing_requirements_file_is_usage_error(self):
+        # 修前：open() 直接抛 FileNotFoundError traceback；现在应是 exit 2 + 一行提示
+        code, out = run_cli(["scan", "--requirements", "/nonexistent/x.txt",
+                             "--platform", "rocm"])
+        self.assertEqual(code, 2)
+        self.assertIn("读取失败", out)

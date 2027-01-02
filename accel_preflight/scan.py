@@ -91,10 +91,15 @@ def _normalize_pkg_name(raw):
 
 
 def _version_of(raw):
-    """取一行里的版本串（若无则空串）。torch==2.9.1+cu128 → 2.9.1+cu128"""
-    match = _VERSION_RE.search(raw)
-    return match.group(1) if match else ""
+    """取 torch 一行的版本串（若无则空串）。torch==2.9.1+cu128 → 2.9.1+cu128
 
+    `torch == 2.5.1 + cu128` 这类带空格的写法曾让版本串在第一个空格处截断成
+    "2.5.1"，local 后缀丢失 → CUDA 轮子被误判成 unknown（漏报，退出码 1→0）。
+    这里先压掉空白再匹配，两种写法走同一条判定。
+    """
+    compact = re.sub(r"\s+", "", raw)
+    m = _VERSION_RE.search(compact)
+    return m.group(1) if m else ""
 
 def _local_of(version):
     if "+" not in version:
